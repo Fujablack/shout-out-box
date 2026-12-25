@@ -25,13 +25,25 @@ export default function Home() {
     setShout(s ? { text: s.text, country: s.country, endsAt: Date.now() + s.remaining } : null);
   }, []);
 
-  // Check for new shouts every 3 seconds while the tab is visible.
+  // Check for new shouts every 3 seconds.
   useEffect(() => {
     let stopped = false;
     let timer;
-    const id = Math.random().toString(36).slice(2);
+    // The same tab keeps the same ID when reloaded.
+    let id;
+    try {
+      id = sessionStorage.getItem("shout-id");
+    } catch {}
+    if (!id) {
+      id = Math.random().toString(36).slice(2);
+      try {
+        sessionStorage.setItem("shout-id", id);
+      } catch {}
+    }
+    const leave = () => navigator.sendBeacon(`/api/shout?leave=${id}`);
+    window.addEventListener("pagehide", leave);
     async function poll() {
-      if (!document.hidden) {
+      {
         try {
           const res = await fetch(`/api/shout?id=${id}`, { cache: "no-store" });
           const data = await res.json();
@@ -51,6 +63,7 @@ export default function Home() {
     const tick = setInterval(() => setNow(Date.now()), 100);
     return () => {
       stopped = true;
+      window.removeEventListener("pagehide", leave);
       clearTimeout(timer);
       clearInterval(tick);
     };

@@ -1,4 +1,4 @@
-import { claimMic, getShout, getCooldown, startCooldown, countOnline, COOLDOWN, SECONDS } from "@/lib/store";
+import { claimMic, getShout, getCooldown, startCooldown, countOnline, removeOnline, COOLDOWN, SECONDS } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,12 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const leaving = new URL(request.url).searchParams.get("leave");
+  if (leaving) {
+    await removeOnline(leaving.slice(0, 20));
+    return new Response(null, { status: 204 });
+  }
+
   const body = await request.json().catch(() => ({}));
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 50) {

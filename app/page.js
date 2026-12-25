@@ -13,6 +13,7 @@ function countryName(code) {
 export default function Home() {
   const [shout, setShout] = useState(null); // { text, country, endsAt }
   const [now, setNow] = useState(0);
+  const [cooldownEnd, setCooldownEnd] = useState(0);
   const [text, setText] = useState("");
   const [testCountry, setTestCountry] = useState("NG");
   const [message, setMessage] = useState("");
@@ -23,7 +24,7 @@ export default function Home() {
     setShout(s ? { text: s.text, country: s.country, endsAt: Date.now() + s.remaining } : null);
   }, []);
 
-  // Check for new shouts every second while the tab is visible.
+  // Check for new shouts every 3 seconds while the tab is visible.
   useEffect(() => {
     let stopped = false;
     let timer;
@@ -40,7 +41,7 @@ export default function Home() {
           if (!stopped) setMessage("Connection lost. Retrying.");
         }
       }
-      if (!stopped) timer = setTimeout(poll, 1000);
+      if (!stopped) timer = setTimeout(poll, 3000);
     }
     poll();
     const tick = setInterval(() => setNow(Date.now()), 100);
@@ -53,10 +54,12 @@ export default function Home() {
 
   const left = shout ? Math.max(0, shout.endsAt - now) : 0;
   const busy = left > 0;
+  const wait = Math.max(0, cooldownEnd - now);
+  const cooling = wait > 0;
 
   async function send(e) {
     e.preventDefault();
-    if (busy || sending || !text.trim()) return;
+    if (busy || cooling || sending || !text.trim()) return;
     setSending(true);
     setMessage("");
     try {
@@ -67,8 +70,12 @@ export default function Home() {
       });
       const data = await res.json();
       if (data.shout) apply(data.shout);
+      if (data.cooldown) {
+        setNow(Date.now());
+        setCooldownEnd(Date.now() + data.cooldown);
+      }
       if (res.ok) setText("");
-      else setMessage(data.error);
+      else setMessage(data.error || "");
     } catch {
       setMessage("Not sent. Check your connection and try again.");
     }
@@ -117,10 +124,10 @@ export default function Home() {
           className="w-full rounded-xl bg-white p-4 text-lg text-ink outline-none focus:ring-4 focus:ring-shout"
         />
         <button
-          disabled={busy || sending || !text.trim()}
-          className="w-full rounded-xl bg-ink p-4 text-xl font-extrabold focus-visible:ring-4 focus-visible:ring-shout disabled:opacity-50"
+          disabled={busy || cooling || sending || !text.trim()}
+          className="w-full rounded-xl bg-shout p-4 text-xl font-extrabold text-ink focus-visible:ring-4 focus-visible:ring-white disabled:opacity-50"
         >
-          {busy ? `Mic free in ${Math.ceil(left / 1000)}s` : sending ? "Shouting…" : "Shout"}
+          {cooling ? `You can shout again in ${Math.ceil(wait / 1000)}s` : busy ? `Mic free in ${Math.ceil(left / 1000)}s` : sending ? "Shouting…" : "Shout"}
         </button>
         <p role="status" className="min-h-6">{message}</p>
       </form>

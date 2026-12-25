@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --color-sky: #2438e8;
+  --color-sky: #000000;
   --color-ink: #0c1250;
   --color-shout: #ffd93d;
   --font-sans: "Bricolage Grotesque", system-ui, sans-serif;

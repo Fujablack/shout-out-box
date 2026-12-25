@@ -1,13 +1,14 @@
-import { claimMic, getShout, SECONDS } from "@/lib/store";
+import { claimMic, getShout, getCooldown, startCooldown, countOnline, COOLDOWN, SECONDS } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 const view = (s) =>
   s ? { text: s.text, country: s.country, remaining: Math.max(0, s.expiresAt - Date.now()) } : null;
 
-export async function GET() {
+export async function GET(request) {
   try {
-    return Response.json({ shout: view(await getShout()) });
+    const id = new URL(request.url).searchParams.get("id")?.slice(0, 20) || "anon";
+    return Response.json({ shout: view(await getShout()), online: await countOnline(id) });
   } catch (e) {
     console.error(e);
     return Response.json({ error: "The mic is offline." }, { status: 500 });
@@ -31,7 +32,16 @@ export async function POST(request) {
 
   try {
     const shout = { text, country, expiresAt: Date.now() + SECONDS * 1000 };
-    if (await claimMic(shout)) return Response.json({ shout: view(shout) });
+    // Vercel sets this header to the visitor's IP address.
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    const cooldown = await getCooldown(ip);
+    if (cooldown > 0) {
+      return Response.json({ cooldown, shout: view(await getShout()) }, { status: 429 });
+    }
+    if (await claimMic(shout)) {
+      await startCooldown(ip);
+      return Response.json({ shout: view(shout), cooldown: COOLDOWN * 1000 });
+    }
     return Response.json(
       { error: "Someone got there first. Try again when the timer ends.", shout: view(await getShout()) },
       { status: 409 }

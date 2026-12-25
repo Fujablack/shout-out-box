@@ -13,6 +13,7 @@ function countryName(code) {
 export default function Home() {
   const [shout, setShout] = useState(null); // { text, country, endsAt }
   const [now, setNow] = useState(0);
+  const [online, setOnline] = useState(0);
   const [cooldownEnd, setCooldownEnd] = useState(0);
   const [text, setText] = useState("");
   const [testCountry, setTestCountry] = useState("NG");
@@ -28,14 +29,17 @@ export default function Home() {
   useEffect(() => {
     let stopped = false;
     let timer;
+    const id = Math.random().toString(36).slice(2);
     async function poll() {
       if (!document.hidden) {
         try {
-          const res = await fetch("/api/shout", { cache: "no-store" });
+          const res = await fetch(`/api/shout?id=${id}`, { cache: "no-store" });
           const data = await res.json();
           if (!stopped) {
-            if (res.ok) apply(data.shout);
-            else setMessage(data.error);
+            if (res.ok) {
+              apply(data.shout);
+              setOnline(data.online);
+            } else setMessage(data.error);
           }
         } catch {
           if (!stopped) setMessage("Connection lost. Retrying.");
@@ -85,6 +89,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
       <h1 className="text-4xl font-extrabold sm:text-6xl">Shout Out Box</h1>
+      <p className="font-bold text-shout">{online} online</p>
 
       <section
         aria-live="polite"
